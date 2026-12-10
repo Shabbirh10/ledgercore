@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Go build artifacts
+/bin/
+*.test
+*.out
+ledger-api
+
+# IDE / editor
+.idea/
+.vscode/
+
+# Agent tooling (local install)
+.agents/
+.skills/
+skills-lock.json

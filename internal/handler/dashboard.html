@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F7F9" />
+  <title>LedgerCore — Multi-Currency Settlement Sandbox</title>
+  <style>
+    :root {
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --surface-muted: #F9FAFB;
+      --border: #E4E7EC;
+      --border-strong: #D0D5DD;
+      --ink: #101828;
+      --ink-secondary: #475467;
+      --ink-muted: #667085;
+      --accent: #0F4C3A;
+      --accent-hover: #0B3B2D;
+      --accent-soft: #ECFDF3;
+      --accent-border: #ABEFC6;
+      --warn: #B54708;
+      --warn-bg: #FFFAEB;
+      --warn-border: #FEDF89;
+      --danger: #B42318;
+      --danger-bg: #FEF3F2;
+      --danger-border: #FECDCA;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { background: var(--bg); color: var(--ink); }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 100;
+      background: var(--accent);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-size: 0.8rem; }
+
+    /* App Shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 252px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      height: 100dvh;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100%;
+      max-height: 100dvh;
+      overflow-y: auto;
+    }
+
+    .brand-block { padding: 0 6px; }
+    .brand-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .nav-list { display: flex; flex-direction: column; gap: 3px; }
+    .nav-item {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .nav-item:hover { background: var(--surface-muted); color: var(--ink); }
+    .nav-item[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+    .nav-hint {
+      display: block;
+      font-size: 0.73rem;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .sidebar-section {
+      padding: 10px 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .sidebar-section-title {
+      margin: 0 0 6px 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      padding: 3px 0;
+      color: var(--ink-secondary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+    .status-pill.ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .status-pill.bad { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .status-pill.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      padding: 20px 28px 24px;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .page-desc {
+      margin: 2px 0 0 0;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+    .panel-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-muted); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .btn-warn:hover:not(:disabled) { background: #FEF0C7; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .btn-danger:hover:not(:disabled) { background: #FEE4E2; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-block { width: 100%; }
+
+    /* Toolbar & Pagination */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .toolbar input {
+      flex: 1;
+      min-width: 160px;
+      padding: 7px 10px;
+      font-size: 0.83rem;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+    }
+    .pager-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field { margin-bottom: 12px; min-width: 0; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .field-help {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+    .field-error {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--danger);
+      display: none;
+    }
+    .field-error.visible { display: block; }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-family: inherit;
+      font-size: 0.85rem;
+      color: var(--ink);
+      background-color: var(--surface);
+      transition: border-color 0.15s ease;
+    }
+    input[aria-invalid="true"] { border-color: var(--danger); }
+
+    /* Segmented Toggle */
+    .mode-switch {
+      display: inline-flex;
+      padding: 3px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+    }
+    .mode-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .mode-switch button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    /* Compact Wallet Cards */
+    .wallet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 10px;
+      align-content: start;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .wallet-card {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      min-width: 0;
+    }
+    .wallet-card:hover {
+      background: var(--surface);
+      border-color: var(--border-strong);
+    }
+    .wallet-card[aria-current="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .wallet-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      min-width: 0;
+    }
+    .wallet-name {
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .curr-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+    }
+    .wallet-balance {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .wallet-sub {
+      margin-top: 3px;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 8px 6px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--surface-muted);
+    }
+    .truncate-cell {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pos { color: var(--accent); font-weight: 700; }
+    .neg { color: var(--danger); font-weight: 700; }
+
+    /* Callouts & Code */
+    .callout {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+    .callout.warn {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .inspector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    pre.code-view {
+      margin: 0;
+      background: #101828;
+      color: #F2F4F7;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      overflow: auto;
+      flex: 1 1 auto;
+      min-height: 140px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+    }
+    .stat-label { font-size: 0.75rem; color: var(--ink-muted); }
+    .stat-val { font-size: 1.08rem; font-weight: 700; margin-top: 2px; }
+
+    .empty-box {
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--ink-secondary);
+      background: var(--surface-muted);
+    }
+    .empty-box p { margin: 0 0 10px 0; font-size: 0.85rem; }
+
+    /* Modal Dialog */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      max-width: 460px;
+      width: calc(100% - 32px);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 16px 40px rgba(16, 24, 40, 0.16);
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: rgba(16, 24, 40, 0.45);
+    }
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dialog-title { margin: 0; font-size: 1rem; font-weight: 700; }
+    .dialog-body { padding: 18px 20px; }
+    .dialog-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* Toasts */
+    .toast-region {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 0.82rem;
+      box-shadow: 0 6px 18px rgba(16, 24, 40, 0.08);
+      animation: toastIn 0.16s ease-out;
+    }
+    .toast.ok { border-left: 4px solid var(--accent); }
+    .toast.warn { border-left: 4px solid var(--warn); }
+    .toast.bad { border-left: 4px solid var(--danger); }
+    .toast-dismiss {
+      background: transparent;
+      border: none;
+      color: var(--ink-muted);
+      cursor: pointer;
+      font-size: 1.05rem;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    @keyframes toastIn {
+      from { transform: translateY(8px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+        height: auto;
+        min-height: 100dvh;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-list { flex-direction: row; overflow-x: auto; }
+      .nav-item { width: auto; white-space: nowrap; }
+      .nav-hint { display: none; }
+      .split-grid { grid-template-columns: 1fr; grid-template-rows: none; flex: 0 0 auto; }
+      .panel-card { overflow-y: visible; }
+      .wallet-grid { overflow-y: visible; }
+      .workspace { padding: 16px; height: auto; overflow: visible; }
+      .tab-panel.active { flex: 0 0 auto; }
+    }
+    @media (max-width: 600px) {
+      .wallet-grid, .form-grid, .stat-row { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary Navigation and System Status">
+      <div class="brand-block">
+        <h1 class="brand-title" translate="no">LedgerCore</h1>
+        <p class="brand-subtitle">Multi-currency ledger sandbox</p>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-label="Workspace sections">
+        <button class="nav-item" role="tab" id="tab-wallets" aria-selected="true" aria-controls="panel-wallets" onclick="selectTab('wallets')">
+          Wallets &amp; Activity
+          <span class="nav-hint">Accounts &amp; ledger history</span>
+        </button>
+        <button class="nav-item" role="tab" id="tab-payments" aria-selected="false" aria-controls="panel-payments" onclick="selectTab('payments')">
+          Send &amp; Exchange
+          <span class="nav-hint">Transfers, FX &amp; idempotency</span>
+        </button>
+        <button class="nav-item" role="tab" id="tab-concurrency" aria-selected="false" aria-controls="panel-concurrency" onclick="selectTab('concurrency')">
+          Concurrency Test
+          <span class="nav-hint">Parallel opposing transfers</span>
+        </button>
+        <button class="nav-item" role="tab" id="tab-notifications" aria-selected="false" aria-controls="panel-notifications" onclick="selectTab('notifications')">
+          Notifications &amp; Retries
+          <span class="nav-hint">Webhooks &amp; dead-letter queue</span>
+        </button>
+        <button class="nav-item" role="tab" id="tab-treasury" aria-selected="false" aria-controls="panel-treasury" onclick="selectTab('treasury')">
+          Treasury &amp; Rates
+          <span class="nav-hint">Liquidity pools &amp; FX table</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section" aria-label="Connected Services">
+        <h2 class="sidebar-section-title">Infrastructure Health</h2>
+        <div class="status-row">
+          <span>PostgreSQL 16</span>
+          <span class="status-pill" id="healthPostgres"><span class="dot" aria-hidden="true"></span>Checking…</span>
+        </div>
+        <div class="status-row">
+          <span>Redis 7</span>
+          <span class="status-pill" id="healthRedis"><span class="dot" aria-hidden="true"></span>Checking…</span>
+        </div>
+        <div class="status-row">
+          <span>Redpanda Kafka</span>
+          <span class="status-pill" id="healthKafka"><span class="dot" aria-hidden="true"></span>Checking…</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section" aria-label="Ledger Net Drift">
+        <h2 class="sidebar-section-title">Double-Entry Check</h2>
+        <div id="conservationRows">
+          <div class="status-row"><span>Checking…</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary btn-sm btn-block" id="btnSeed" type="button" onclick="seedDemoWallets()">Seed Demo Wallets</button>
+        <button class="btn btn-secondary btn-sm btn-block" id="btnRefresh" type="button" onclick="refreshAll()">Refresh Data</button>
+      </div>
+    </aside>
+
+    <main class="workspace" id="main-content">
+      <!-- TAB 1: Wallets & Activity (Compact Paginated Viewport) -->
+      <section class="tab-panel active" id="panel-wallets" role="tabpanel" aria-labelledby="tab-wallets">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Wallets &amp; Ledger Activity</h2>
+            <p class="page-desc">Browse customer wallets and inspect each account’s immutable debit and credit entries.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="status-pill num" id="walletCountPill">0 wallets</span>
+            <button class="btn btn-primary btn-sm" type="button" onclick="openCreateDialog()">+ New Wallet</button>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Customer Wallets</h3>
+                <p class="panel-subtitle">Select any wallet to view its ledger entries.</p>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <label class="sr-only" for="walletSearch">Filter wallets by owner or currency</label>
+              <input id="walletSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by owner or currency…" oninput="onWalletFilterChange()" />
+            </div>
+
+            <div class="wallet-grid" id="walletGrid"></div>
+
+            <div class="pager" id="walletPager" aria-label="Customer wallets pagination">
+              <span class="num" id="walletPageInfo">Page 1 of 1</span>
+              <div class="pager-controls">
+                <button class="btn btn-secondary btn-sm" id="walletPrevBtn" type="button" aria-label="Previous wallets page" onclick="changeWalletPage(-1)">Prev</button>
+                <button class="btn btn-secondary btn-sm" id="walletNextBtn" type="button" aria-label="Next wallets page" onclick="changeWalletPage(1)">Next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Account Audit Trail</h3>
+                <p class="panel-subtitle" id="auditSubtitle">Select a wallet to inspect its transactions.</p>
+              </div>
+              <span class="status-pill mono" id="auditVersionPill" hidden></span>
+            </div>
+
+            <div class="table-wrap" id="auditTableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Reference Key</th>
+                    <th scope="col">Time</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody">
+                  <tr><td colspan="4" style="text-align:center;color:var(--ink-muted);padding:24px;">No wallet selected yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="pager" id="auditPager" aria-label="Audit trail pagination">
+              <span class="num" id="auditPageInfo">Page 1 of 1</span>
+              <div class="pager-controls">
+                <button class="btn btn-secondary btn-sm" id="auditPrevBtn" type="button" aria-label="Previous audit entries page" onclick="changeAuditPage(-1)">Prev</button>
+                <button class="btn btn-secondary btn-sm" id="auditNextBtn" type="button" aria-label="Next audit entries page" onclick="changeAuditPage(1)">Next</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Send & Exchange -->
+      <section class="tab-panel" id="panel-payments" role="tabpanel" aria-labelledby="tab-payments">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Send Money &amp; Currency Exchange</h2>
+            <p class="page-desc">Run peer transfers or cross-currency swaps, then test duplicate-click replay protection and payload conflict detection.</p>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel-card">
+            <div class="mode-switch" role="group" aria-label="Payment type">
+              <button type="button" id="modeTransferBtn" aria-pressed="true" onclick="setPaymentMode('transfer')">Same-Currency Transfer</button>
+              <button type="button" id="modeFXBtn" aria-pressed="false" onclick="setPaymentMode('fx')">Cross-Currency Exchange</button>
+            </div>
+
+            <form id="paymentForm" onsubmit="event.preventDefault(); submitPayment('normal');" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="payFrom">From Wallet</label>
+                  <select id="payFrom" name="source_account_id" onchange="updateFXQuotePreview()"></select>
+                </div>
+                <div class="field">
+                  <label for="payTo">To Wallet</label>
+                  <select id="payTo" name="destination_account_id" onchange="updateFXQuotePreview()"></select>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="payAmount">Amount</label>
+                  <input id="payAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="25.00…" value="25.00" oninput="updateFXQuotePreview()" />
+                  <div class="field-error" id="errPayAmount"></div>
+                </div>
+                <div class="field">
+                  <label for="payIdempKey">Idempotency Key</label>
+                  <div style="display:flex;gap:6px;">
+                    <input id="payIdempKey" name="idempotency_key" autocomplete="off" spellcheck="false" placeholder="tx-key-1…" />
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="regenKey('payIdempKey')">New</button>
+                  </div>
+                  <div class="field-error" id="errPayKey"></div>
+                </div>
+              </div>
+
+              <div class="callout" id="fxQuoteBox" hidden></div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+                <button class="btn btn-primary" id="btnSendPayment" type="submit">Send Payment</button>
+                <button class="btn btn-secondary" id="btnReplayPayment" type="button" onclick="submitPayment('replay')">Replay Same Key</button>
+                <button class="btn btn-warn" id="btnConflictPayment" type="button" onclick="submitPayment('conflict')">Test Payload Conflict</button>
+              </div>
+              <p class="field-help" style="margin-top:8px;">
+                Send once, then click <strong>Replay Same Key</strong> (cached response) or <strong>Test Payload Conflict</strong> (409 Conflict).
+              </p>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">HTTP Response Inspector</h3>
+                <p class="panel-subtitle">Status code, latency, idempotency headers, and JSON body.</p>
+              </div>
+            </div>
+            <div class="inspector-bar" id="inspectorMeta">
+              <span class="status-pill">Awaiting request</span>
+            </div>
+            <pre class="code-view" id="inspectorBody">Submit a transfer or exchange to inspect the API response.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Concurrency Test -->
+      <section class="tab-panel" id="panel-concurrency" role="tabpanel" aria-labelledby="tab-concurrency">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Concurrent Transfer Stress Test</h2>
+            <p class="page-desc">Fires opposing transfers between two wallets simultaneously to verify deadlock-free locking and balance conservation.</p>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Configure Parallel Run</h3>
+                <p class="panel-subtitle">Half of the requests send A→B; half send B→A at the same time.</p>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="stressA">Wallet A</label>
+                <select id="stressA" name="stress_a"></select>
+              </div>
+              <div class="field">
+                <label for="stressB">Wallet B (Same Currency)</label>
+                <select id="stressB" name="stress_b"></select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="stressCount">Concurrent Requests</label>
+                <select id="stressCount" name="stress_count">
+                  <option value="10">10 parallel (5 A→B, 5 B→A)</option>
+                  <option value="20" selected>20 parallel (10 A→B, 10 B→A)</option>
+                  <option value="40">40 parallel (20 A→B, 20 B→A)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="stressAmt">Amount Per Transfer</label>
+                <input id="stressAmt" name="stress_amount" inputmode="decimal" autocomplete="off" placeholder="1.00…" value="1.00" />
+              </div>
+            </div>
+            <div class="field-error" id="errStress" style="margin-bottom:10px;"></div>
+            <button class="btn btn-primary" id="btnRunStress" type="button" onclick="runConcurrencyTest()">Run Concurrent Stress Test</button>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Run Summary</h3>
+                <p class="panel-subtitle">Combined balance comparison before vs. after execution.</p>
+              </div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-box">
+                <div class="stat-label">Succeeded</div>
+                <div class="stat-val num" id="stressSucceeded">—</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Duration</div>
+                <div class="stat-val num" id="stressDuration">—</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Conservation</div>
+                <div class="stat-val" id="stressConserved">—</div>
+              </div>
+            </div>
+            <pre class="code-view" id="stressLog">Choose two same-currency wallets and run the test to inspect conservation numbers.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Notifications & Retries -->
+      <section class="tab-panel" id="panel-notifications" role="tabpanel" aria-labelledby="tab-notifications">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Merchant Notifications &amp; Retry Queue</h2>
+            <p class="page-desc">Settled transactions emit signed HMAC-SHA256 webhooks via Kafka and retry failures 3 times before moving to DLQ.</p>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Add Notification Endpoint</h3>
+                <p class="panel-subtitle">Register a URL or add built-in test receivers.</p>
+              </div>
+            </div>
+            <form id="webhookForm" onsubmit="handleRegisterWebhook(event)" novalidate>
+              <div class="field">
+                <label for="whMerchant">Merchant Name</label>
+                <input id="whMerchant" name="merchant_id" autocomplete="off" spellcheck="false" placeholder="acme-store…" value="acme-store" />
+              </div>
+              <div class="field">
+                <label for="whUrl">Callback URL</label>
+                <input id="whUrl" name="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/webhooks/ledger…" />
+                <div class="field-error" id="errWhUrl"></div>
+              </div>
+              <div class="field">
+                <label for="whSecret">Signing Secret</label>
+                <input id="whSecret" name="secret" autocomplete="off" spellcheck="false" placeholder="whsec_…" value="whsec_demo_secret" />
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button class="btn btn-primary" id="btnAddWebhook" type="submit">Save Endpoint</button>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="registerDemoWebhook('ok')">Add Demo Healthy Receiver</button>
+                <button class="btn btn-danger btn-sm" type="button" onclick="registerDemoWebhook('fail')">Add Demo Failing Receiver</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Recent Delivery Attempts</h3>
+                <p class="panel-subtitle">Refresh after sending a payment to inspect delivery status.</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="loadWebhooks()">Refresh Log</button>
+            </div>
+            <div class="table-wrap" id="webhookTableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Status</th>
+                    <th scope="col">Attempts</th>
+                    <th scope="col">Destination URL</th>
+                    <th scope="col">Last Error</th>
+                  </tr>
+                </thead>
+                <tbody id="webhookTableBody">
+                  <tr><td colspan="4" style="text-align:center;color:var(--ink-muted);padding:24px;">No deliveries recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pager" id="webhookPager" aria-label="Webhook deliveries pagination">
+              <span class="num" id="webhookPageInfo">Page 1 of 1</span>
+              <div class="pager-controls">
+                <button class="btn btn-secondary btn-sm" id="webhookPrevBtn" type="button" aria-label="Previous deliveries page" onclick="changeWebhookPage(-1)">Prev</button>
+                <button class="btn btn-secondary btn-sm" id="webhookNextBtn" type="button" aria-label="Next deliveries page" onclick="changeWebhookPage(1)">Next</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Treasury & Rates -->
+      <section class="tab-panel" id="panel-treasury" role="tabpanel" aria-labelledby="tab-treasury">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">System Treasury &amp; FX Reference Rates</h2>
+            <p class="page-desc">Internal liquidity accounts balance cross-currency swaps per currency; Clearing accounts offset customer deposits.</p>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Internal System Accounts</h3>
+                <p class="panel-subtitle">Treasury holds FX liquidity; Clearing tracks net issued balances.</p>
+              </div>
+            </div>
+            <div class="wallet-grid" id="systemWalletGrid"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Simulated FX Reference Table</h3>
+                <p class="panel-subtitle">Fixed decimal rates relative to 1.00 USD.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Currency</th>
+                    <th scope="col">Units per 1.00 USD</th>
+                  </tr>
+                </thead>
+                <tbody id="fxRatesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Create Wallet Modal Dialog -->
+  <dialog id="createWalletDialog" aria-labelledby="createDialogTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="createDialogTitle">Create New Wallet</h3>
+      <button class="btn btn-secondary btn-sm" type="button" aria-label="Close dialog" onclick="closeCreateDialog()">Close</button>
+    </div>
+    <div class="dialog-body">
+      <form id="createWalletForm" onsubmit="handleCreateWallet(event)" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="newOwner">Owner Name</label>
+            <input id="newOwner" name="user_id" autocomplete="off" spellcheck="false" placeholder="alice…" value="alice" />
+            <div class="field-error" id="errNewOwner"></div>
+          </div>
+          <div class="field">
+            <label for="newCurrency">Currency</label>
+            <select id="newCurrency" name="currency">
+              <option value="AED">AED (UAE Dirham)</option>
+              <option value="USD">USD (US Dollar)</option>
+              <option value="EUR">EUR (Euro)</option>
+              <option value="INR">INR (Indian Rupee)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="newBalance">Opening Balance</label>
+          <input id="newBalance" name="initial_balance" inputmode="decimal" autocomplete="off" placeholder="500.00…" value="500.00" />
+          <div class="field-help">Booked as a balanced double-entry deposit against System Clearing.</div>
+          <div class="field-error" id="errNewBalance"></div>
+        </div>
+        <div class="dialog-foot">
+          <button class="btn btn-secondary" type="button" onclick="closeCreateDialog()">Cancel</button>
+          <button class="btn btn-primary" id="btnCreateWallet" type="submit">Create Wallet</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+  <script>
+    const TAB_ORDER = ['wallets', 'payments', 'concurrency', 'notifications', 'treasury'];
+    const DEFAULT_PAGE_SIZE = { wallets: 6, audit: 7, webhooks: 8 };
+
+    const state = {
+      accounts: [],
+      fxRates: {},
+      deliveries: [],
+      auditTrail: [],
+      selectedAccount: null,
+      selectedWalletId: null,
+      walletFilter: '',
+      walletPage: 1,
+      auditPage: 1,
+      webhookPage: 1,
+      paymentMode: 'transfer',
+      activeTab: 'wallets',
+      pageSize: { ...DEFAULT_PAGE_SIZE },
+    };
+
+    // Adaptive list sizing: show as many cards/rows as the section can fit,
+    // and recalculate when the window or panel size changes.
+    const layoutState = { lastRowH: {}, frame: null, resizeTimer: null };
+
+    function cssPx(el, prop) {
+      return parseFloat(getComputedStyle(el)[prop]) || 0;
+    }
+
+    function isVisible(el) {
+      return !!el && el.getClientRects().length > 0;
+    }
+
+    function availableListHeight(listEl, pagerEl) {
+      if (!isVisible(listEl)) return 0;
+      const card = listEl.closest('.panel-card');
+      if (!card) return 0;
+      const cs = getComputedStyle(card);
+      const inner = card.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+      let used = 0;
+      for (const child of card.children) {
+        if (child === listEl) continue;
+        const ccs = getComputedStyle(child);
+        if (ccs.display === 'none') continue;
+        const margins = child === pagerEl
+          ? 0
+          : (parseFloat(ccs.marginTop) || 0) + (parseFloat(ccs.marginBottom) || 0);
+        used += child.offsetHeight + margins;
+      }
+      return Math.max(0, inner - used);
+    }
+
+    function gridColumnCount(el) {
+      const cols = getComputedStyle(el).gridTemplateColumns;
+      if (!cols || cols === 'none') return 1;
+      return cols.split(' ').filter(Boolean).length;
+    }
+
+    function isFixedHeightLayout() {
+      return window.matchMedia('(min-width: 961px)').matches;
+    }
+
+    function walletCapacity() {
+      const grid = document.getElementById('walletGrid');
+      if (!isVisible(grid)) return null;
+      let cardH = 0;
+      grid.querySelectorAll('.wallet-card').forEach(card => {
+        cardH = Math.max(cardH, card.getBoundingClientRect().height);
+      });
+      if (!cardH) cardH = 92;
+      const gap = cssPx(grid, 'rowGap') || 10;
+      const cols = Math.max(1, gridColumnCount(grid));
+      const avail = isFixedHeightLayout()
+        ? availableListHeight(grid, document.getElementById('walletPager'))
+        : Math.max(0, window.innerHeight - 140);
+      const rows = Math.max(1, Math.floor((avail + gap) / (cardH + gap)));
+      return Math.max(cols, rows * cols);
+    }
+
+    function tableCapacity(wrapId, key) {
+      const wrap = document.getElementById(wrapId);
+      if (!isVisible(wrap)) return null;
+      const thead = wrap.querySelector('thead');
+      const row = wrap.querySelector('tbody tr');
+      let rowH = 0;
+      if (row && row.cells.length > 1) rowH = row.getBoundingClientRect().height;
+      if (!rowH) rowH = layoutState.lastRowH[key] || 37;
+      if (rowH >= 20) layoutState.lastRowH[key] = rowH;
+      const headH = thead ? thead.getBoundingClientRect().height : 0;
+      const avail = isFixedHeightLayout()
+        ? wrap.clientHeight - headH
+        : Math.max(0, window.innerHeight - 220);
+      return Math.max(3, Math.floor(avail / rowH));
+    }
+
+    function pageForFirstIndex(first, size) {
+      return Math.max(1, Math.floor(first / size) + 1);
+    }
+
+    function refitWallets() {
+      const oldSize = state.pageSize.wallets;
+      const next = walletCapacity();
+      if (!next || next === oldSize) return;
+      const first = (state.walletPage - 1) * oldSize;
+      state.pageSize.wallets = next;
+      state.walletPage = pageForFirstIndex(first, next);
+      renderUserWalletPage();
+    }
+
+    function refitAudit() {
+      const oldSize = state.pageSize.audit;
+      const next = tableCapacity('auditTableWrap', 'audit');
+      if (!next || next === oldSize) return;
+      const first = (state.auditPage - 1) * oldSize;
+      state.pageSize.audit = next;
+      state.auditPage = pageForFirstIndex(first, next);
+      renderAuditPage();
+    }
+
+    function refitWebhooks() {
+      const oldSize = state.pageSize.webhooks;
+      const next = tableCapacity('webhookTableWrap', 'webhooks');
+      if (!next || next === oldSize) return;
+      const first = (state.webhookPage - 1) * oldSize;
+      state.pageSize.webhooks = next;
+      state.webhookPage = pageForFirstIndex(first, next);
+      renderWebhookPage();
+    }
+
+    function refitActiveSection() {
+      if (state.activeTab === 'wallets') {
+        refitWallets();
+        refitAudit();
+      } else if (state.activeTab === 'notifications') {
+        refitWebhooks();
+      }
+    }
+
+    function scheduleRefit() {
+      if (layoutState.frame) cancelAnimationFrame(layoutState.frame);
+      layoutState.frame = requestAnimationFrame(() => {
+        layoutState.frame = null;
+        refitActiveSection();
+      });
+    }
+
+    function scheduleRefitDebounced() {
+      clearTimeout(layoutState.resizeTimer);
+      layoutState.resizeTimer = setTimeout(refitActiveSection, 120);
+    }
+
+    window.addEventListener('resize', scheduleRefitDebounced);
+    if (typeof ResizeObserver === 'function') {
+      const shell = document.querySelector('.app-shell');
+      if (shell) new ResizeObserver(scheduleRefitDebounced).observe(shell);
+    }
+
+    const timeFmt = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+
+    function uid(prefix) {
+      return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+    }
+
+    function regenKey(id) {
+      document.getElementById(id).value = uid(state.paymentMode === 'fx' ? 'fx' : 'tx');
+    }
+
+    function parseMajorToMinor(raw) {
+      const s = String(raw || '').trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+      const [whole, frac = ''] = s.split('.');
+      return Number(whole) * 100 + Number((frac + '00').slice(0, 2));
+    }
+
+    function formatMinor(minor) {
+      const sign = minor < 0 ? '-' : '';
+      const abs = Math.abs(minor);
+      const whole = Math.floor(abs / 100);
+      const frac = String(abs % 100).padStart(2, '0');
+      return `${sign}${whole}.${frac}`;
+    }
+
+    function setFieldError(inputId, errId, message) {
+      const errEl = document.getElementById(errId);
+      const inputEl = inputId ? document.getElementById(inputId) : null;
+      if (message) {
+        errEl.textContent = message;
+        errEl.classList.add('visible');
+        if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
+      } else {
+        errEl.textContent = '';
+        errEl.classList.remove('visible');
+        if (inputEl) inputEl.removeAttribute('aria-invalid');
+      }
+    }
+
+    function notify(type, message) {
+      const region = document.getElementById('toastRegion');
+      const card = document.createElement('div');
+      card.className = `toast ${type}`;
+      const msg = document.createElement('span');
+      msg.textContent = message;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-dismiss';
+      btn.setAttribute('aria-label', 'Dismiss notification');
+      btn.textContent = '×';
+      btn.onclick = () => card.remove();
+      card.append(msg, btn);
+      region.appendChild(card);
+      setTimeout(() => { if (card.isConnected) card.remove(); }, 5000);
+    }
+
+    function openCreateDialog() {
+      const dlg = document.getElementById('createWalletDialog');
+      setFieldError('newOwner', 'errNewOwner', '');
+      setFieldError('newBalance', 'errNewBalance', '');
+      dlg.showModal();
+    }
+
+    function closeCreateDialog() {
+      document.getElementById('createWalletDialog').close();
+    }
+
+    document.getElementById('createWalletDialog').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeCreateDialog();
+    });
+
+    function selectTab(tabName, updateUrl = true) {
+      if (!TAB_ORDER.includes(tabName)) tabName = 'wallets';
+      state.activeTab = tabName;
+      TAB_ORDER.forEach(name => {
+        const btn = document.getElementById(`tab-${name}`);
+        const panel = document.getElementById(`panel-${name}`);
+        const active = name === tabName;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.tabIndex = active ? 0 : -1;
+        panel.classList.toggle('active', active);
+      });
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tabName);
+        history.replaceState(null, '', url.toString());
+      }
+      scheduleRefit();
+    }
+
+    document.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
+      const idx = TAB_ORDER.indexOf(state.activeTab);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = TAB_ORDER[(idx + 1) % TAB_ORDER.length];
+        selectTab(next);
+        document.getElementById(`tab-${next}`).focus();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prev = TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length];
+        selectTab(prev);
+        document.getElementById(`tab-${prev}`).focus();
+      }
+    });
+
+    async function apiCall(method, path, body, extraHeaders = {}) {
+      const t0 = performance.now();
+      const res = await fetch(path, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...extraHeaders },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const elapsedMs = Math.round(performance.now() - t0);
+      const rawText = await res.text();
+      let data = rawText;
+      try { data = JSON.parse(rawText); } catch {}
+      const headers = {};
+      ['X-Idempotent-Replayed', 'X-RateLimit-Remaining', 'Retry-After'].forEach(h => {
+        const val = res.headers.get(h);
+        if (val) headers[h] = val;
+      });
+      return { ok: res.ok, status: res.status, elapsedMs, headers, data };
+    }
+
+    function updateInspector(label, res) {
+      const meta = document.getElementById('inspectorMeta');
+      meta.innerHTML = '';
+
+      const statusPill = document.createElement('span');
+      statusPill.className = `status-pill ${res.ok ? 'ok' : (res.status === 409 ? 'warn' : 'bad')}`;
+      statusPill.textContent = `HTTP ${res.status}`;
+      meta.appendChild(statusPill);
+
+      const timePill = document.createElement('span');
+      timePill.className = 'status-pill mono num';
+      timePill.textContent = `${res.elapsedMs} ms`;
+      meta.appendChild(timePill);
+
+      Object.entries(res.headers).forEach(([k, v]) => {
+        const pill = document.createElement('span');
+        pill.className = `status-pill ${k === 'X-Idempotent-Replayed' ? 'warn' : ''}`;
+        pill.textContent = `${k}: ${v}`;
+        meta.appendChild(pill);
+      });
+
+      document.getElementById('inspectorBody').textContent =
+        `// ${label}\n` + (typeof res.data === 'string' ? res.data : JSON.stringify(res.data, null, 2));
+    }
+
+    async function loadHealth() {
+      const res = await apiCall('GET', '/health');
+      const deps = res.data?.dependencies || {};
+      const setHealth = (id, status) => {
+        const el = document.getElementById(id);
+        const up = status === 'up';
+        el.className = `status-pill ${up ? 'ok' : 'bad'}`;
+        el.innerHTML = '';
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.setAttribute('aria-hidden', 'true');
+        el.append(dot, document.createTextNode(up ? 'Healthy' : (status || 'Down')));
+      };
+      setHealth('healthPostgres', deps.postgres);
+      setHealth('healthRedis', deps.redis);
+      setHealth('healthKafka', deps.kafka);
+    }
+
+    async function loadConservation() {
+      const res = await apiCall('GET', '/v1/conservation');
+      const map = res.data?.net_by_currency || {};
+      const container = document.getElementById('conservationRows');
+      container.innerHTML = '';
+
+      const entries = Object.entries(map).sort();
+      if (entries.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'status-row';
+        empty.textContent = 'No entries recorded';
+        container.appendChild(empty);
+        return;
+      }
+
+      entries.forEach(([curr, net]) => {
+        const row = document.createElement('div');
+        row.className = 'status-row';
+        const label = document.createElement('span');
+        label.textContent = `${curr} net drift`;
+        const pill = document.createElement('span');
+        pill.className = `status-pill num ${net === 0 ? 'ok' : 'bad'}`;
+        pill.textContent = formatMinor(net);
+        row.append(label, pill);
+        container.appendChild(row);
+      });
+    }
+
+    async function loadFXRates() {
+      const res = await apiCall('GET', '/v1/fx-rates');
+      state.fxRates = res.data?.rates || {};
+      const tbody = document.getElementById('fxRatesBody');
+      tbody.innerHTML = '';
+      Object.entries(state.fxRates).sort().forEach(([curr, rate]) => {
+        const tr = document.createElement('tr');
+        const tdC = document.createElement('td');
+        const tag = document.createElement('span');
+        tag.className = 'curr-tag';
+        tag.textContent = curr;
+        tdC.appendChild(tag);
+
+        const tdR = document.createElement('td');
+        tdR.className = 'mono num';
+        tdR.textContent = rate;
+        tr.append(tdC, tdR);
+        tbody.appendChild(tr);
+      });
+      updateFXQuotePreview();
+    }
+
+    async function loadAccounts() {
+      const res = await apiCall('GET', '/v1/accounts');
+      state.accounts = res.data?.accounts || [];
+      const userAccounts = state.accounts.filter(a => a.account_type === 'USER');
+      const sysAccounts = state.accounts.filter(a => a.account_type !== 'USER');
+
+      document.getElementById('walletCountPill').textContent =
+        `${userAccounts.length} ${userAccounts.length === 1 ? 'wallet' : 'wallets'}`;
+
+      renderUserWalletPage();
+      renderSystemWallets(sysAccounts);
+      syncAccountSelects(userAccounts);
+
+      if (state.selectedWalletId && userAccounts.some(a => a.id === state.selectedWalletId)) {
+        await inspectWallet(state.selectedWalletId, false);
+      } else if (userAccounts.length > 0) {
+        await inspectWallet(userAccounts[0].id, true);
+      }
+      scheduleRefit();
+    }
+
+    function getFilteredUserWallets() {
+      const q = state.walletFilter.toLowerCase();
+      return state.accounts.filter(a => {
+        if (a.account_type !== 'USER') return false;
+        if (!q) return true;
+        return a.user_id.toLowerCase().includes(q) || a.currency.toLowerCase().includes(q);
+      });
+    }
+
+    function onWalletFilterChange() {
+      state.walletFilter = document.getElementById('walletSearch').value.trim();
+      state.walletPage = 1;
+      renderUserWalletPage();
+    }
+
+    function changeWalletPage(delta) {
+      const filtered = getFilteredUserWallets();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize.wallets));
+      state.walletPage = Math.min(totalPages, Math.max(1, state.walletPage + delta));
+      renderUserWalletPage();
+    }
+
+    function renderUserWalletPage() {
+      const filtered = getFilteredUserWallets();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize.wallets));
+      if (state.walletPage > totalPages) state.walletPage = totalPages;
+
+      const start = (state.walletPage - 1) * state.pageSize.wallets;
+      const slice = filtered.slice(start, start + state.pageSize.wallets);
+
+      document.getElementById('walletPageInfo').textContent =
+        `Page ${state.walletPage} of ${totalPages} (${filtered.length} shown)`;
+      document.getElementById('walletPrevBtn').disabled = state.walletPage <= 1;
+      document.getElementById('walletNextBtn').disabled = state.walletPage >= totalPages;
+
+      const grid = document.getElementById('walletGrid');
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        const box = document.createElement('div');
+        box.className = 'empty-box';
+        box.style.gridColumn = '1 / -1';
+        const p = document.createElement('p');
+        p.textContent = state.walletFilter
+          ? 'No wallets match that filter.'
+          : 'No customer wallets yet. Create one or seed demo wallets.';
+        box.appendChild(p);
+        if (!state.walletFilter) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-primary btn-sm';
+          btn.textContent = 'Seed Demo Wallets';
+          btn.onclick = seedDemoWallets;
+          box.appendChild(btn);
+        }
+        grid.appendChild(box);
+        return;
+      }
+
+      slice.forEach(acc => {
+        grid.appendChild(buildWalletCard(acc, true));
+      });
+    }
+
+    function renderSystemWallets(sysAccounts) {
+      const grid = document.getElementById('systemWalletGrid');
+      grid.innerHTML = '';
+      sysAccounts.forEach(acc => {
+        grid.appendChild(buildWalletCard(acc, false));
+      });
+    }
+
+    function buildWalletCard(acc, interactive) {
+      const card = document.createElement(interactive ? 'button' : 'div');
+      if (interactive) {
+        card.type = 'button';
+        card.setAttribute('aria-current', acc.id === state.selectedWalletId ? 'true' : 'false');
+        card.onclick = () => inspectWallet(acc.id, true);
+      }
+      card.className = 'wallet-card';
+
+      const top = document.createElement('div');
+      top.className = 'wallet-top';
+      const name = document.createElement('span');
+      name.className = 'wallet-name';
+      name.textContent = acc.user_id;
+      const curr = document.createElement('span');
+      curr.className = 'curr-tag';
+      curr.textContent = acc.currency;
+      top.append(name, curr);
+
+      const bal = document.createElement('div');
+      bal.className = 'wallet-balance num';
+      bal.textContent = `${acc.balance_formatted} ${acc.currency}`;
+
+      const sub = document.createElement('div');
+      sub.className = 'wallet-sub mono';
+      sub.textContent = `${acc.account_type} · v${acc.version} · ${acc.id.slice(0, 8)}…`;
+
+      card.append(top, bal, sub);
+      return card;
+    }
+
+    function syncAccountSelects(userAccounts) {
+      ['payFrom', 'payTo', 'stressA', 'stressB'].forEach(id => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        sel.innerHTML = '';
+        userAccounts.forEach(acc => {
+          const opt = document.createElement('option');
+          opt.value = acc.id;
+          opt.textContent = `${acc.user_id} (${acc.currency} · ${acc.balance_formatted})`;
+          sel.appendChild(opt);
+        });
+        if (prev && userAccounts.some(a => a.id === prev)) {
+          sel.value = prev;
+        } else if (userAccounts.length > 1) {
+          if (id === 'payTo') {
+            pickSmartDestination();
+          } else if (id === 'stressB') {
+            const first = userAccounts[0];
+            const sameCurr = userAccounts.find(a => a.id !== first.id && a.currency === first.currency);
+            sel.value = sameCurr ? sameCurr.id : userAccounts[1].id;
+          }
+        }
+      });
+      updateFXQuotePreview();
+    }
+
+    function pickSmartDestination() {
+      const userAccounts = state.accounts.filter(a => a.account_type === 'USER');
+      const fromId = document.getElementById('payFrom').value;
+      const fromAcc = userAccounts.find(a => a.id === fromId);
+      const toSel = document.getElementById('payTo');
+      if (!fromAcc || userAccounts.length < 2) return;
+      const match = state.paymentMode === 'transfer'
+        ? userAccounts.find(a => a.id !== fromId && a.currency === fromAcc.currency)
+        : userAccounts.find(a => a.id !== fromId && a.currency !== fromAcc.currency);
+      if (match) toSel.value = match.id;
+    }
+
+    function setPaymentMode(mode) {
+      state.paymentMode = mode;
+      document.getElementById('modeTransferBtn').setAttribute('aria-pressed', mode === 'transfer' ? 'true' : 'false');
+      document.getElementById('modeFXBtn').setAttribute('aria-pressed', mode === 'fx' ? 'true' : 'false');
+      document.getElementById('fxQuoteBox').hidden = mode !== 'fx';
+      regenKey('payIdempKey');
+      pickSmartDestination();
+      updateFXQuotePreview();
+    }
+
+    function updateFXQuotePreview() {
+      const box = document.getElementById('fxQuoteBox');
+      if (state.paymentMode !== 'fx') {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const src = state.accounts.find(a => a.id === document.getElementById('payFrom').value);
+      const dst = state.accounts.find(a => a.id === document.getElementById('payTo').value);
+      const minor = parseMajorToMinor(document.getElementById('payAmount').value);
+      if (!src || !dst || minor === null || !state.fxRates[src.currency] || !state.fxRates[dst.currency]) {
+        box.className = 'callout';
+        box.textContent = 'Choose two wallets in different currencies to preview the exchange rate.';
+        return;
+      }
+      if (src.currency === dst.currency) {
+        box.className = 'callout warn';
+        box.textContent = `Both selected wallets use ${src.currency}. Choose a destination wallet in another currency for an FX swap.`;
+        return;
+      }
+      box.className = 'callout';
+      const rate = Number(state.fxRates[dst.currency]) / Number(state.fxRates[src.currency]);
+      const estMinor = Math.round(minor * rate);
+      box.textContent = `Indicative rate: 1 ${src.currency} ≈ ${rate.toFixed(6)} ${dst.currency} · Estimated credit: ${formatMinor(estMinor)} ${dst.currency}`;
+    }
+
+    async function inspectWallet(accountId, resetPage = true) {
+      state.selectedWalletId = accountId;
+      if (resetPage) state.auditPage = 1;
+      const res = await apiCall('GET', `/v1/accounts/${accountId}/balance?limit=100`);
+      if (!res.ok) return;
+      state.selectedAccount = res.data.account;
+      state.auditTrail = res.data.audit_trail || [];
+
+      document.getElementById('auditSubtitle').textContent =
+        `${state.selectedAccount.user_id} — Balance: ${state.selectedAccount.balance_formatted} ${state.selectedAccount.currency}`;
+      const pill = document.getElementById('auditVersionPill');
+      pill.hidden = false;
+      pill.textContent = `v${state.selectedAccount.version}`;
+
+      renderAuditPage();
+      renderUserWalletPage();
+      scheduleRefit();
+    }
+
+    function changeAuditPage(delta) {
+      const totalPages = Math.max(1, Math.ceil(state.auditTrail.length / state.pageSize.audit));
+      state.auditPage = Math.min(totalPages, Math.max(1, state.auditPage + delta));
+      renderAuditPage();
+    }
+
+    function renderAuditPage() {
+      const totalPages = Math.max(1, Math.ceil(state.auditTrail.length / state.pageSize.audit));
+      if (state.auditPage > totalPages) state.auditPage = totalPages;
+
+      const start = (state.auditPage - 1) * state.pageSize.audit;
+      const slice = state.auditTrail.slice(start, start + state.pageSize.audit);
+
+      document.getElementById('auditPageInfo').textContent =
+        `Page ${state.auditPage} of ${totalPages} (${state.auditTrail.length} entries)`;
+      document.getElementById('auditPrevBtn').disabled = state.auditPage <= 1;
+      document.getElementById('auditNextBtn').disabled = state.auditPage >= totalPages;
+
+      const tbody = document.getElementById('auditTableBody');
+      tbody.innerHTML = '';
+      if (slice.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.style.textAlign = 'center';
+        td.style.color = 'var(--ink-muted)';
+        td.style.padding = '24px';
+        td.textContent = 'No ledger entries for this wallet yet.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      const curr = state.selectedAccount ? state.selectedAccount.currency : '';
+      slice.forEach(item => {
+        const tr = document.createElement('tr');
+        const tdType = document.createElement('td');
+        tdType.style.fontWeight = '600';
+        tdType.textContent = item.transaction_type;
+
+        const tdAmt = document.createElement('td');
+        tdAmt.className = `num ${item.amount >= 0 ? 'pos' : 'neg'}`;
+        tdAmt.textContent = `${item.amount >= 0 ? '+' : ''}${item.amount_formatted} ${curr}`;
+
+        const tdKey = document.createElement('td');
+        tdKey.className = 'mono truncate-cell';
+        tdKey.style.color = 'var(--ink-muted)';
+        tdKey.title = item.idempotency_key;
+        tdKey.textContent = item.idempotency_key;
+
+        const tdTime = document.createElement('td');
+        tdTime.className = 'num';
+        tdTime.style.color = 'var(--ink-muted)';
+        tdTime.textContent = timeFmt.format(new Date(item.created_at));
+
+        tr.append(tdType, tdAmt, tdKey, tdTime);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function handleCreateWallet(event) {
+      event.preventDefault();
+      setFieldError('newOwner', 'errNewOwner', '');
+      setFieldError('newBalance', 'errNewBalance', '');
+
+      const owner = document.getElementById('newOwner').value.trim();
+      const currency = document.getElementById('newCurrency').value;
+      const minor = parseMajorToMinor(document.getElementById('newBalance').value);
+
+      if (!owner) {
+        setFieldError('newOwner', 'errNewOwner', 'Enter an owner name for this wallet.');
+        document.getElementById('newOwner').focus();
+        return;
+      }
+      if (minor === null) {
+        setFieldError('newBalance', 'errNewBalance', 'Enter a non-negative amount with up to 2 decimal places (e.g. 500.00).');
+        document.getElementById('newBalance').focus();
+        return;
+      }
+
+      const btn = document.getElementById('btnCreateWallet');
+      const prevLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Creating…';
+      try {
+        const res = await apiCall('POST', '/v1/accounts', {
+          user_id: owner,
+          currency,
+          initial_balance: minor,
+        });
+        updateInspector('POST /v1/accounts', res);
+        if (res.ok) {
+          state.selectedWalletId = res.data.id;
+          state.walletPage = 1;
+          closeCreateDialog();
+          notify('ok', `Created ${currency} wallet for ${owner} (${res.data.balance_formatted} ${currency}).`);
+          await refreshAll();
+        } else {
+          notify('bad', res.data?.error || 'Could not create wallet.');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevLabel;
+      }
+    }
+
+    async function seedDemoWallets() {
+      const btn = document.getElementById('btnSeed');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Seeding…';
+      try {
+        const samples = [
+          { user_id: 'alice', currency: 'AED', initial_balance: 50000 },
+          { user_id: 'bob', currency: 'AED', initial_balance: 20000 },
+          { user_id: 'charlie', currency: 'USD', initial_balance: 10000 },
+        ];
+        for (const s of samples) {
+          await apiCall('POST', '/v1/accounts', s);
+        }
+        state.walletPage = 1;
+        notify('ok', 'Added demo wallets: Alice (500.00 AED), Bob (200.00 AED), and Charlie (100.00 USD).');
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
+
+    async function submitPayment(mode) {
+      setFieldError('payAmount', 'errPayAmount', '');
+      setFieldError('payIdempKey', 'errPayKey', '');
+
+      const src = document.getElementById('payFrom').value;
+      const dst = document.getElementById('payTo').value;
+      const key = document.getElementById('payIdempKey').value.trim();
+      let minor = parseMajorToMinor(document.getElementById('payAmount').value);
+
+      if (!src || !dst) {
+        notify('bad', 'Create at least two wallets before sending a payment.');
+        return;
+      }
+      if (minor === null || minor <= 0) {
+        setFieldError('payAmount', 'errPayAmount', 'Enter a positive amount (e.g. 25.00).');
+        document.getElementById('payAmount').focus();
+        return;
+      }
+      if (!key) {
+        setFieldError('payIdempKey', 'errPayKey', 'An idempotency key is required.');
+        document.getElementById('payIdempKey').focus();
+        return;
+      }
+
+      if (mode === 'conflict') minor += 100;
+
+      const btn = document.getElementById('btnSendPayment');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        const endpoint = state.paymentMode === 'fx' ? '/v1/fx-convert' : '/v1/transfers';
+        const res = await apiCall('POST', endpoint, {
+          source_account_id: src,
+          destination_account_id: dst,
+          amount: minor,
+        }, { 'Idempotency-Key': key });
+        updateInspector(`POST ${endpoint} (${mode})`, res);
+
+        if (res.status === 201 && res.headers['X-Idempotent-Replayed'] === 'true') {
+          notify('warn', 'Replayed cached response — wallet was not charged again.');
+        } else if (res.status === 201) {
+          notify('ok', state.paymentMode === 'fx'
+            ? `Exchanged ${formatMinor(res.data.source_amount)} ${res.data.source_currency} to ${formatMinor(res.data.target_amount)} ${res.data.target_currency}.`
+            : 'Transfer settled atomically.');
+        } else if (res.status === 409) {
+          notify('warn', '409 Conflict blocked reuse of key with different payload.');
+        } else {
+          notify('bad', `HTTP ${res.status}: ${res.data?.error || 'Payment failed.'}`);
+        }
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
+
+    async function runConcurrencyTest() {
+      setFieldError(null, 'errStress', '');
+      const aId = document.getElementById('stressA').value;
+      const bId = document.getElementById('stressB').value;
+      const count = Number(document.getElementById('stressCount').value);
+      const minor = parseMajorToMinor(document.getElementById('stressAmt').value);
+
+      if (!aId || !bId || aId === bId) {
+        setFieldError(null, 'errStress', 'Choose two distinct wallets in the same currency.');
+        return;
+      }
+      if (minor === null || minor <= 0) {
+        setFieldError(null, 'errStress', 'Enter a positive transfer amount.');
+        return;
+      }
+
+      const btn = document.getElementById('btnRunStress');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Running…';
+      try {
+        const beforeA = state.accounts.find(a => a.id === aId)?.balance || 0;
+        const beforeB = state.accounts.find(a => a.id === bId)?.balance || 0;
+        const t0 = performance.now();
+
+        const requests = [];
+        for (let i = 0; i < count; i++) {
+          const src = i % 2 === 0 ? aId : bId;
+          const dst = i % 2 === 0 ? bId : aId;
+          requests.push(apiCall('POST', '/v1/transfers', {
+            source_account_id: src,
+            destination_account_id: dst,
+            amount: minor,
+          }, {
+            'Idempotency-Key': uid(`stress-${i}`),
+            'X-Client-ID': `ui-stress-${i}`,
+          }));
+        }
+
+        const results = await Promise.all(requests);
+        const elapsed = Math.round(performance.now() - t0);
+        const succeeded = results.filter(r => r.status === 201).length;
+
+        await refreshAll();
+        const afterA = state.accounts.find(a => a.id === aId)?.balance || 0;
+        const afterB = state.accounts.find(a => a.id === bId)?.balance || 0;
+        const conserved = (beforeA + beforeB) === (afterA + afterB);
+
+        document.getElementById('stressSucceeded').textContent = `${succeeded}/${count}`;
+        document.getElementById('stressDuration').textContent = `${elapsed} ms`;
+        const cEl = document.getElementById('stressConserved');
+        cEl.textContent = conserved ? 'Exact Match' : 'Mismatch';
+        cEl.style.color = conserved ? 'var(--accent)' : 'var(--danger)';
+
+        document.getElementById('stressLog').textContent = JSON.stringify({
+          parallel_requests: count,
+          succeeded,
+          elapsed_ms: elapsed,
+          wallet_a_before: formatMinor(beforeA),
+          wallet_a_after: formatMinor(afterA),
+          wallet_b_before: formatMinor(beforeB),
+          wallet_b_after: formatMinor(afterB),
+          combined_before: formatMinor(beforeA + beforeB),
+          combined_after: formatMinor(afterA + afterB),
+          conserved,
+        }, null, 2);
+
+        if (succeeded === count && conserved) {
+          notify('ok', `${succeeded}/${count} parallel transfers succeeded in ${elapsed} ms with exact balance conservation.`);
+        } else {
+          notify('bad', `${succeeded}/${count} transfers succeeded. Check run summary for details.`);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
+
+    async function handleRegisterWebhook(event) {
+      event.preventDefault();
+      setFieldError('whUrl', 'errWhUrl', '');
+      const merchant = document.getElementById('whMerchant').value.trim();
+      const url = document.getElementById('whUrl').value.trim();
+      const secret = document.getElementById('whSecret').value.trim();
+      if (!url) {
+        setFieldError('whUrl', 'errWhUrl', 'Enter a valid http:// or https:// callback URL.');
+        document.getElementById('whUrl').focus();
+        return;
+      }
+      const res = await apiCall('POST', '/v1/webhooks', { merchant_id: merchant || 'merchant', url, secret: secret || 'whsec_demo' });
+      if (res.ok) {
+        notify('ok', `Saved notification endpoint for ${merchant || 'merchant'}.`);
+        await loadWebhooks();
+      } else {
+        notify('bad', res.data?.error || 'Could not save endpoint.');
+      }
+    }
+
+    async function registerDemoWebhook(kind) {
+      const url = kind === 'ok'
+        ? `${window.location.origin}/v1/webhooks/demo-sink`
+        : `${window.location.origin}/v1/webhooks/demo-fail`;
+      const res = await apiCall('POST', '/v1/webhooks', {
+        merchant_id: kind === 'ok' ? 'demo-healthy' : 'demo-failing',
+        url,
+        secret: 'whsec_demo_secret',
+      });
+      if (res.ok) {
+        notify('ok', `Added ${kind === 'ok' ? 'healthy demo receiver' : 'failing receiver (triggers 3 retries and DLQ)'}. Send a payment to test.`);
+        await loadWebhooks();
+      } else {
+        notify('bad', res.data?.error || 'Could not add demo receiver.');
+      }
+    }
+
+    async function loadWebhooks() {
+      const res = await apiCall('GET', '/v1/webhooks');
+      state.deliveries = res.data?.deliveries || [];
+      renderWebhookPage();
+      scheduleRefit();
+    }
+
+    function changeWebhookPage(delta) {
+      const totalPages = Math.max(1, Math.ceil(state.deliveries.length / state.pageSize.webhooks));
+      state.webhookPage = Math.min(totalPages, Math.max(1, state.webhookPage + delta));
+      renderWebhookPage();
+    }
+
+    function renderWebhookPage() {
+      const totalPages = Math.max(1, Math.ceil(state.deliveries.length / state.pageSize.webhooks));
+      if (state.webhookPage > totalPages) state.webhookPage = totalPages;
+
+      const start = (state.webhookPage - 1) * state.pageSize.webhooks;
+      const slice = state.deliveries.slice(start, start + state.pageSize.webhooks);
+
+      document.getElementById('webhookPageInfo').textContent =
+        `Page ${state.webhookPage} of ${totalPages} (${state.deliveries.length} records)`;
+      document.getElementById('webhookPrevBtn').disabled = state.webhookPage <= 1;
+      document.getElementById('webhookNextBtn').disabled = state.webhookPage >= totalPages;
+
+      const tbody = document.getElementById('webhookTableBody');
+      tbody.innerHTML = '';
+      if (slice.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.style.textAlign = 'center';
+        td.style.color = 'var(--ink-muted)';
+        td.style.padding = '24px';
+        td.textContent = 'No delivery attempts yet. Add a demo receiver and send a payment.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      slice.forEach(d => {
+        const tr = document.createElement('tr');
+        const tdStatus = document.createElement('td');
+        const pill = document.createElement('span');
+        pill.className = `status-pill ${d.status === 'DELIVERED' ? 'ok' : (d.status === 'DLQ' ? 'bad' : 'warn')}`;
+        pill.textContent = d.status;
+        tdStatus.appendChild(pill);
+
+        const tdAtt = document.createElement('td');
+        tdAtt.className = 'num';
+        tdAtt.textContent = String(d.attempts);
+
+        const tdUrl = document.createElement('td');
+        tdUrl.className = 'mono truncate-cell';
+        tdUrl.title = d.target_url;
+        tdUrl.textContent = d.target_url;
+
+        const tdErr = document.createElement('td');
+        tdErr.className = 'truncate-cell';
+        tdErr.style.color = 'var(--ink-secondary)';
+        tdErr.title = d.last_error || '';
+        tdErr.textContent = d.last_error || '—';
+
+        tr.append(tdStatus, tdAtt, tdUrl, tdErr);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function refreshAll() {
+      const btn = document.getElementById('btnRefresh');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Refreshing…';
+      try {
+        await Promise.all([loadHealth(), loadConservation(), loadFXRates(), loadAccounts(), loadWebhooks()]);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
+
+    const initialTab = new URL(window.location.href).searchParams.get('tab');
+    if (initialTab && TAB_ORDER.includes(initialTab)) {
+      selectTab(initialTab, false);
+    }
+    regenKey('payIdempKey');
+    refreshAll();
+  </script>
+</body>
+</html>
